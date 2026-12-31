@@ -34,7 +34,9 @@
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
       min-height: 100%;
+      overflow-x: clip;
       background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 45%, var(--bg-bottom) 100%);
       color: var(--text-primary);
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
@@ -50,8 +52,11 @@
     }
 
     .app-shell {
+      width: 100%;
+      min-width: 0;
       min-height: 100vh;
       min-height: 100dvh;
+      overflow-x: clip;
       display: flex;
       flex-direction: column;
       max-width: 1120px;
@@ -723,10 +728,11 @@
     /* FRETBOARD */
     .fret-layout {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 14px;
       align-items: start;
       width: 100%;
+      min-width: 0;
     }
 
     .fret-controls-panel {
@@ -734,13 +740,25 @@
       flex-direction: column;
       gap: 12px;
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .fret-controls-panel > .card {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .chip-row {
       display: flex;
       gap: 6px;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
       overflow-x: auto;
-      padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
       scrollbar-width: thin;
     }
 
@@ -769,8 +787,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
-      padding: 0 2px;
+      padding: 12px 14px;
+      min-width: 0;
     }
 
     .scale-title-group {
@@ -778,6 +798,7 @@
       align-items: center;
       gap: 10px;
       min-width: 0;
+      flex: 1;
     }
 
     .scale-name {
@@ -832,14 +853,15 @@
 
     .fretboard-stage {
       width: 100%;
+      min-width: 0;
       display: flex;
       justify-content: center;
     }
 
     .fretboard-card {
       width: 66.7%;
-      min-width: 248px;
-      max-width: 360px;
+      min-width: min(248px, 100%);
+      max-width: min(360px, 100%);
       background: #ffffff;
       border: 1.5px solid #e2e8f0;
       border-radius: 18px;
@@ -857,9 +879,11 @@
     }
 
     .fretboard-scroll {
-      height: 460px;
+      height: clamp(390px, 56dvh, 480px);
       overflow-y: auto;
       overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
       scroll-behavior: smooth;
       scrollbar-width: thin;
       scrollbar-color: #cbd5e1 transparent;
@@ -1005,7 +1029,7 @@
       .dial-wrap { width: 356px; }
 
       .fret-layout {
-        grid-template-columns: minmax(300px, 1fr) 360px;
+        grid-template-columns: minmax(0, 1fr) 360px;
         gap: 32px;
         align-items: start;
       }
