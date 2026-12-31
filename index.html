@@ -1,0 +1,2536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Pulse — Metronome, Tuner &amp; Fretboard</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --bg-top: #11151e;
+      --bg-bottom: #090b0f;
+      --surface: #141821;
+      --surface-elevated: #1b212e;
+      --border: #252c3b;
+      --border-strong: #333d52;
+      --accent: #ff8a3d;
+      --accent-soft: rgba(255, 138, 61, 0.16);
+      --accent-glow: rgba(255, 138, 61, 0.42);
+      --text-primary: #f4f6fa;
+      --text-secondary: #8c96aa;
+      --text-muted: #535d73;
+      --track: #1f2635;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.16);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 45%, var(--bg-bottom) 100%);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 16px 84px;
+    }
+
+    /* Top bar (desktop shows inline tabs; mobile shows brand + status) */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 4px 14px;
+      border-bottom: 1px solid rgba(37, 44, 59, 0.6);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.24em;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .brand-dot.active {
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .brand-dot.tuned {
+      background: var(--green);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.55);
+    }
+
+    .brand-dot.sharp-flat {
+      background: var(--red);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.55);
+    }
+
+    .desktop-nav {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 16px;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: background 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-circle-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-circle-btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .icon-circle-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .pill-badge.interactive:hover { border-color: var(--accent); color: var(--text-primary); }
+
+    /* Mobile bottom navigation */
+    .mobile-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: #0d1017;
+      border-top: 1px solid var(--border);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      display: flex;
+      gap: 8px;
+    }
+
+    .mobile-nav .tab-btn {
+      flex: 1;
+      height: 44px;
+      padding: 0 8px;
+      font-size: 12px;
+      border-radius: 14px;
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      flex: 1;
+      padding: 20px 0 12px;
+    }
+
+    .view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* METRONOME LAYOUT */
+    .metro-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: center;
+      width: 100%;
+    }
+
+    .metro-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .beat-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-height: 46px;
+    }
+
+    .beat-pad {
+      width: 30px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .beat-bar {
+      width: 14px;
+      border-radius: 7px;
+      background: var(--border-strong);
+      transition: height 0.08s ease, background 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .beat-pad[data-accent="ACCENT"] .beat-bar {
+      height: 28px;
+      background: rgba(255, 138, 61, 0.48);
+    }
+    .beat-pad[data-accent="NORMAL"] .beat-bar {
+      height: 20px;
+      background: var(--border-strong);
+    }
+    .beat-pad[data-accent="MUTED"] .beat-bar {
+      height: 10px;
+      background: var(--track);
+    }
+
+    .beat-pad.lit[data-accent="ACCENT"] .beat-bar {
+      height: 38px;
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+    .beat-pad.lit[data-accent="NORMAL"] .beat-bar {
+      height: 30px;
+      background: var(--text-primary);
+      box-shadow: 0 0 10px rgba(244, 246, 250, 0.4);
+    }
+    .beat-pad.lit[data-accent="MUTED"] .beat-bar {
+      height: 18px;
+      background: var(--border-strong);
+    }
+
+    .hint-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .dial-wrap {
+      position: relative;
+      width: min(330px, 84vw);
+      aspect-ratio: 1 / 1;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .dial-wrap:active { cursor: grabbing; }
+
+    .dial-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .dial-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .dial-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.25em;
+      color: var(--text-muted);
+    }
+
+    .dial-bpm {
+      font-size: clamp(58px, 14vw, 76px);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .dial-marking {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .nudge-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nudge-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nudge-btn.primary {
+      width: 48px;
+      height: 48px;
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      font-size: 20px;
+    }
+
+    .nudge-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+    .nudge-btn:active { transform: scale(0.95); }
+
+    .metro-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+
+    .control-cards-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .control-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      width: 100%;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .control-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-elevated);
+    }
+
+    .control-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .control-meta-title {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .control-meta-value {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .volume-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .volume-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 4px;
+      cursor: pointer;
+    }
+
+    .volume-pct {
+      width: 38px;
+      text-align: right;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+    }
+
+    .transport-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 14px;
+      padding: 6px 0 4px;
+    }
+
+    .transport-side {
+      width: 92px;
+      height: 58px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .transport-side:hover { border-color: var(--accent); }
+    .transport-side:active { transform: scale(0.96); }
+    .transport-side.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .play-fab {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #1a0d02;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 28px rgba(255, 138, 61, 0.35);
+      transition: transform 0.1s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .play-fab:active { transform: scale(0.94); }
+    .play-fab.playing {
+      background: var(--text-primary);
+      color: var(--bg);
+      box-shadow: 0 10px 32px rgba(255, 138, 61, 0.48);
+    }
+
+    .kbd-hint {
+      display: none;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* TUNER */
+    .tuner-wrap {
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .tuner-gauge-box {
+      width: 100%;
+      height: 195px;
+      position: relative;
+    }
+
+    .tuner-gauge-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .tuner-dir-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+    }
+
+    .dir-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      transition: color 0.14s ease;
+    }
+
+    .dir-indicator.active {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .status-pill {
+      padding: 7px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+
+    .status-pill.in-tune {
+      background: var(--green-soft);
+      border-color: rgba(34, 197, 94, 0.6);
+      color: var(--green);
+    }
+
+    .status-pill.out-of-tune {
+      background: var(--red-soft);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: var(--red);
+    }
+
+    .note-card {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .note-card.in-tune {
+      border-color: rgba(34, 197, 94, 0.6);
+      background: radial-gradient(circle at 50% 40%, rgba(34, 197, 94, 0.12), var(--surface) 70%);
+    }
+
+    .note-card.out-of-tune {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: radial-gradient(circle at 50% 40%, rgba(239, 68, 68, 0.12), var(--surface) 70%);
+    }
+
+    .note-display {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .note-letter {
+      font-size: clamp(78px, 20vw, 108px);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--text-muted);
+      transition: color 0.15s ease;
+    }
+
+    .note-octave {
+      font-size: 36px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      margin-left: 4px;
+      transition: color 0.15s ease;
+    }
+
+    .note-card.in-tune .note-letter,
+    .note-card.in-tune .note-octave { color: var(--green); }
+    .note-card.out-of-tune .note-letter,
+    .note-card.out-of-tune .note-octave { color: var(--red); }
+
+    .tuner-stats {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .tuner-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 72px;
+    }
+
+    .tuner-stat-label {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+    }
+
+    .tuner-stat-value {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 3px;
+    }
+
+    .stat-divider {
+      width: 1px;
+      height: 28px;
+      background: var(--border);
+    }
+
+    .signal-track {
+      width: 68%;
+      max-width: 280px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--track);
+      overflow: hidden;
+    }
+
+    .signal-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 3px;
+      background: var(--accent);
+      transition: width 0.08s linear, background 0.15s ease;
+    }
+
+    .mic-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.16s ease;
+    }
+
+    .mic-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #1a0d02;
+      box-shadow: 0 6px 24px rgba(255, 138, 61, 0.42);
+    }
+
+    .tuner-msg {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+      max-width: 420px;
+      line-height: 1.5;
+    }
+
+    .tuner-msg.error { color: var(--red); }
+
+    /* FRETBOARD */
+    .fret-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: start;
+      width: 100%;
+    }
+
+    .fret-controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+
+    .chip-btn {
+      flex-shrink: 0;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      transition: all 0.14s ease;
+    }
+
+    .chip-btn.root { min-width: 38px; padding: 7px 6px; text-align: center; }
+    .chip-btn:hover { border-color: var(--border-strong); }
+    .chip-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .scale-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 2px;
+    }
+
+    .scale-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .scale-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .scale-notes {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .scale-play-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #1a0d02;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.1s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .scale-play-btn.playing {
+      background: var(--text-primary);
+      color: var(--bg);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+
+    .fretboard-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .fretboard-card {
+      width: 66.7%;
+      min-width: 248px;
+      max-width: 360px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .fretboard-header-canvas {
+      width: 100%;
+      height: 24px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .fretboard-scroll {
+      height: 460px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 transparent;
+    }
+
+    .fretboard-scroll canvas {
+      width: 100%;
+      display: block;
+    }
+
+    /* Modal sheets */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(5, 7, 11, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 24px;
+      padding: 20px 22px 24px;
+      max-height: 86vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .modal-title { font-size: 20px; font-weight: 700; }
+    .modal-sub { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
+
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .preset-chip {
+      padding: 10px 14px;
+      border-radius: 13px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .preset-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .kit-item {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      text-align: left;
+    }
+
+    .kit-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 12px 0;
+    }
+
+    .string-tuners {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .string-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .string-step-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .string-note {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* Desktop responsive layout */
+    @media (min-width: 768px) {
+      .app-shell { padding: 0 28px 36px; }
+      .desktop-nav { display: inline-flex; }
+      .mobile-nav { display: none; }
+      .view { padding: 32px 0 16px; }
+      .kbd-hint { display: block; }
+
+      .metro-grid {
+        grid-template-columns: minmax(320px, 1fr) minmax(320px, 420px);
+        gap: 44px;
+        align-items: center;
+        margin: auto 0;
+      }
+
+      .dial-wrap { width: 356px; }
+
+      .fret-layout {
+        grid-template-columns: minmax(300px, 1fr) 360px;
+        gap: 32px;
+        align-items: start;
+      }
+
+      .fretboard-card {
+        width: 100%;
+        max-width: 340px;
+      }
+
+      .fretboard-scroll {
+        height: 540px;
+      }
+
+      .modal-backdrop { align-items: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span id="brandDot" class="brand-dot"></span>
+        <span>PULSE</span>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <button class="tab-btn active" data-tab="metronome">Metronome</button>
+        <button class="tab-btn" data-tab="tuner">Tuner</button>
+        <button class="tab-btn" data-tab="fretboard">Fretboard</button>
+      </nav>
+
+      <div class="topbar-right">
+        <span id="headerBadge" class="pill-badge" style="display:none;">A4 = 440 Hz</span>
+        <button id="muteTopBtn" class="icon-circle-btn" title="Mute / Unmute" aria-label="Toggle Mute">
+          <svg id="muteIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- METRONOME TAB -->
+    <section id="view-metronome" class="view active">
+      <div class="metro-grid">
+        <div class="metro-hero">
+          <div style="text-align:center;">
+            <div id="beatStrip" class="beat-strip"></div>
+            <div class="hint-text">Tap a beat to change accent</div>
+          </div>
+
+          <div id="dialWrap" class="dial-wrap" aria-label="Tempo Dial">
+            <canvas id="dialCanvas"></canvas>
+            <div class="dial-center">
+              <div class="dial-label">BPM</div>
+              <div id="bpmValue" class="dial-bpm">120</div>
+              <div id="tempoMarking" class="dial-marking">ALLEGRO</div>
+            </div>
+          </div>
+
+          <div class="nudge-row">
+            <button class="nudge-btn" data-nudge="-5">-5</button>
+            <button class="nudge-btn primary" data-nudge="-1" aria-label="Decrease BPM">−</button>
+            <button class="nudge-btn primary" data-nudge="1" aria-label="Increase BPM">+</button>
+            <button class="nudge-btn" data-nudge="5">+5</button>
+          </div>
+        </div>
+
+        <div class="metro-controls">
+          <div class="control-cards-row">
+            <button id="openTimeSigBtn" class="control-card">
+              <span class="control-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
+              </span>
+              <span>
+                <div class="control-meta-title">TIME SIG</div>
+                <div id="timeSigValue" class="control-meta-value">4/4</div>
+              </span>
+            </button>
+
+            <button id="openSoundBtn" class="control-card">
+              <span class="control-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+              </span>
+              <span>
+                <div class="control-meta-title">SOUND</div>
+                <div id="soundKitValue" class="control-meta-value">Woodblock</div>
+              </span>
+            </button>
+          </div>
+
+          <div class="card volume-row">
+            <span style="font-size:11px;font-weight:600;letter-spacing:0.12em;color:var(--text-muted);">VOL</span>
+            <input id="volumeSlider" type="range" min="0" max="100" value="90" />
+            <span id="volumeValue" class="volume-pct">90%</span>
+          </div>
+
+          <div class="transport-row">
+            <button id="tapTempoBtn" class="transport-side">
+              <span style="font-size:14px;letter-spacing:0.16em;">TAP</span>
+            </button>
+
+            <button id="playMetroBtn" class="play-fab" aria-label="Start / Stop Metronome">
+              <svg id="playMetroIcon" width="38" height="38" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="7,4 20,12 7,20"></polygon>
+              </svg>
+            </button>
+
+            <button id="subdivBtn" class="transport-side">
+              <span id="subdivSymbol" style="font-size:18px;line-height:1.1;">♩</span>
+              <span id="subdivLabel" style="font-size:10px;color:var(--text-secondary);font-weight:500;">1/4</span>
+            </button>
+          </div>
+
+          <div class="kbd-hint">Tip: Press <strong>Space</strong> to start or stop</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TUNER TAB -->
+    <section id="view-tuner" class="view">
+      <div class="tuner-wrap">
+        <div class="tuner-gauge-box">
+          <canvas id="tunerCanvas"></canvas>
+        </div>
+
+        <div class="tuner-dir-row">
+          <div id="flatIndicator" class="dir-indicator">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            ♭ FLAT
+          </div>
+
+          <div id="tunerStatusPill" class="status-pill">PLAY A NOTE</div>
+
+          <div id="sharpIndicator" class="dir-indicator">
+            SHARP ♯
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+
+        <div id="noteCard" class="note-card">
+          <div class="note-display">
+            <span id="tunerNoteLetter" class="note-letter">--</span>
+            <span id="tunerNoteOctave" class="note-octave"></span>
+          </div>
+
+          <div class="tuner-stats">
+            <div class="tuner-stat">
+              <div class="tuner-stat-label">FREQUENCY</div>
+              <div id="tunerFreq" class="tuner-stat-value">— Hz</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="tuner-stat">
+              <div class="tuner-stat-label">DEVIATION</div>
+              <div id="tunerCents" class="tuner-stat-value">0 ct</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="tuner-stat">
+              <div class="tuner-stat-label">TARGET</div>
+              <div id="tunerTarget" class="tuner-stat-value" style="color:var(--text-secondary);">— Hz</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="signal-track">
+          <div id="signalFill" class="signal-fill"></div>
+        </div>
+
+        <button id="micToggleBtn" class="mic-btn" aria-label="Start / Stop Microphone Tuner">
+          <svg id="micIcon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+            <line x1="8" y1="23" x2="16" y2="23"></line>
+          </svg>
+        </button>
+
+        <div id="tunerMicLabel" class="hint-text" style="letter-spacing:0.14em;font-weight:600;">TAP MIC TO LISTEN</div>
+        <div id="tunerMsg" class="tuner-msg">Audio is analyzed locally in your browser using YIN pitch detection (A4 = 440 Hz). Microphone access requires HTTPS or localhost.</div>
+      </div>
+    </section>
+
+    <!-- FRETBOARD TAB -->
+    <section id="view-fretboard" class="view">
+      <div class="fret-layout">
+        <div class="fret-controls-panel">
+          <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:11px;font-weight:600;letter-spacing:0.16em;color:var(--text-muted);">ROOT NOTE</span>
+              <button id="openTuningBtn" class="pill-badge interactive">
+                <span style="color:var(--accent);">⚙</span>
+                <span id="tuningBtnLabel">Standard</span>
+              </button>
+            </div>
+            <div id="rootChips" class="chip-row"></div>
+
+            <span style="font-size:11px;font-weight:600;letter-spacing:0.16em;color:var(--text-muted);margin-top:2px;">SCALE</span>
+            <div id="scaleChips" class="chip-row"></div>
+          </div>
+
+          <div class="card scale-summary">
+            <div class="scale-title-group">
+              <div style="min-width:0;">
+                <div id="scaleTitle" class="scale-name">A Min Pent</div>
+                <div id="scaleNotes" class="scale-notes">A · C · D · E · G</div>
+              </div>
+              <button id="playScaleBtn" class="scale-play-btn" title="Play scale ascending" aria-label="Play scale">
+                <svg id="playScaleIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="7,4 20,12 7,20"></polygon>
+                </svg>
+              </button>
+            </div>
+
+            <div class="legend">
+              <span><span class="legend-dot" style="background:var(--accent);"></span>Root</span>
+              <span><span class="legend-dot" style="background:#334155;"></span>Note</span>
+            </div>
+          </div>
+
+          <div class="hint-text" style="padding:0 4px;">
+            Showing 12 of 24 frets at a time — scroll the white fretboard up or down to view frets 0–24.
+          </div>
+        </div>
+
+        <div class="fretboard-stage">
+          <div class="fretboard-card">
+            <canvas id="fretHeaderCanvas" class="fretboard-header-canvas"></canvas>
+            <div id="fretScroll" class="fretboard-scroll">
+              <canvas id="fretCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button class="tab-btn active" data-tab="metronome">Metronome</button>
+    <button class="tab-btn" data-tab="tuner">Tuner</button>
+    <button class="tab-btn" data-tab="fretboard">Fretboard</button>
+  </nav>
+
+  <!-- TIME SIGNATURE MODAL -->
+  <div id="timeSigModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Time Signature</div>
+        <button class="icon-circle-btn" data-close="timeSigModal">✕</button>
+      </div>
+      <div class="modal-sub">Pick a preset or fine-tune beats per measure.</div>
+      <div id="timeSigPresets" class="preset-grid"></div>
+      <div class="stepper-row">
+        <span style="color:var(--text-secondary);font-size:15px;">Beats per bar</span>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button id="beatsDecBtn" class="string-step-btn">−</button>
+          <span id="beatsCountVal" style="font-size:18px;font-weight:700;width:28px;text-align:center;">4</span>
+          <button id="beatsIncBtn" class="string-step-btn">+</button>
+        </div>
+      </div>
+      <div class="stepper-row">
+        <span style="color:var(--text-secondary);font-size:15px;">Beat unit</span>
+        <div id="noteUnitChoices" style="display:flex;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SOUND KIT MODAL -->
+  <div id="soundModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Sound</div>
+        <button class="icon-circle-btn" data-close="soundModal">✕</button>
+      </div>
+      <div class="modal-sub">Tap any kit to preview and select it.</div>
+      <div id="soundKitList"></div>
+    </div>
+  </div>
+
+  <!-- TUNING MODAL -->
+  <div id="tuningModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Guitar Tuning</div>
+        <button class="icon-circle-btn" data-close="tuningModal">✕</button>
+      </div>
+      <div class="modal-sub">Choose a preset or tune individual strings. Scales update automatically.</div>
+      <div id="tuningPresets" class="preset-grid"></div>
+      <div style="font-size:10px;font-weight:600;letter-spacing:0.16em;color:var(--text-muted);margin-bottom:6px;">CUSTOM PER STRING</div>
+      <div id="customStringTuners" class="string-tuners"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // Shared Constants & Helpers
+      // ============================================================
+      const CHROMATIC = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+      const MIN_BPM = 30;
+      const MAX_BPM = 260;
+      const FRET_COUNT = 24;
+      const VISIBLE_FRETS = 12;
+      const IN_TUNE_TOLERANCE = 5.0;
+      const REF_A4 = 440.0;
+
+      const noteName = pc => CHROMATIC[((pc % 12) + 12) % 12];
+      const tempoMarking = bpm => {
+        if (bpm < 45) return "Grave";
+        if (bpm < 60) return "Largo";
+        if (bpm < 66) return "Larghetto";
+        if (bpm < 76) return "Adagio";
+        if (bpm < 108) return "Andante";
+        if (bpm < 120) return "Moderato";
+        if (bpm < 156) return "Allegro";
+        if (bpm < 176) return "Vivace";
+        if (bpm < 200) return "Presto";
+        return "Prestissimo";
+      };
+
+      const SOUND_KITS = [
+        { id: "WOODBLOCK", name: "Woodblock", desc: "Warm hollow click" },
+        { id: "CLICK",     name: "Click",     desc: "Tight studio tick" },
+        { id: "BEEP",      name: "Beep",      desc: "Clean sine tone" },
+        { id: "RIMSHOT",   name: "Rimshot",   desc: "Snappy drum rim" },
+        { id: "COWBELL",   name: "Cowbell",   desc: "Classic metallic" }
+      ];
+
+      const SUBDIVISIONS = [
+        { id: "QUARTER",   label: "1/4",   symbol: "♩", pulses: 1 },
+        { id: "EIGHTH",    label: "1/8",   symbol: "♪", pulses: 2 },
+        { id: "TRIPLET",   label: "3plet", symbol: "3", pulses: 3 },
+        { id: "SIXTEENTH", label: "1/16",  symbol: "♬", pulses: 4 }
+      ];
+
+      const TIME_SIG_PRESETS = [
+        [2,4],[3,4],[4,4],[5,4],[6,8],[7,8],[9,8],[12,8]
+      ];
+
+      const SCALES = [
+        { id: "MAJOR",            name: "Major",      intervals: [0,2,4,5,7,9,11] },
+        { id: "NATURAL_MINOR",    name: "Minor",      intervals: [0,2,3,5,7,8,10] },
+        { id: "MINOR_PENTATONIC", name: "Min Pent",   intervals: [0,3,5,7,10] },
+        { id: "MAJOR_PENTATONIC", name: "Maj Pent",   intervals: [0,2,4,7,9] },
+        { id: "BLUES",            name: "Blues",      intervals: [0,3,5,6,7,10] },
+        { id: "DORIAN",           name: "Dorian",     intervals: [0,2,3,5,7,9,10] },
+        { id: "MIXOLYDIAN",       name: "Mixolydian", intervals: [0,2,4,5,7,9,10] },
+        { id: "HARMONIC_MINOR",   name: "Harm Minor", intervals: [0,2,3,5,7,8,11] }
+      ];
+
+      const TUNING_PRESETS = [
+        { name: "Standard",    pcs: [4,9,2,7,11,4] },
+        { name: "Drop D",      pcs: [2,9,2,7,11,4] },
+        { name: "Eb Standard", pcs: [3,8,1,6,10,3] },
+        { name: "D Standard",  pcs: [2,7,0,5,9,2] },
+        { name: "Drop C",      pcs: [0,7,0,5,9,2] },
+        { name: "Open G",      pcs: [2,7,2,7,11,2] },
+        { name: "Open D",      pcs: [2,9,2,6,9,2] },
+        { name: "DADGAD",      pcs: [2,9,2,7,9,2] }
+      ];
+
+      // Shared Web Audio Context
+      let audioCtx = null;
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+
+      // Wake lock helper
+      let wakeLock = null;
+      async function updateWakeLock() {
+        const shouldHold = metro.playing || tuner.listening;
+        if (!("wakeLock" in navigator)) return;
+        try {
+          if (shouldHold && !wakeLock) {
+            wakeLock = await navigator.wakeLock.request("screen");
+            wakeLock.addEventListener("release", () => { wakeLock = null; });
+          } else if (!shouldHold && wakeLock) {
+            await wakeLock.release();
+            wakeLock = null;
+          }
+        } catch (_) {}
+      }
+
+      // ============================================================
+      // Navigation & Modals
+      // ============================================================
+      let activeTab = "metronome";
+      const brandDot = document.getElementById("brandDot");
+      const headerBadge = document.getElementById("headerBadge");
+      const muteTopBtn = document.getElementById("muteTopBtn");
+
+      function switchTab(tab) {
+        if (activeTab === "tuner" && tab !== "tuner") stopTuner();
+        if (activeTab === "fretboard" && tab !== "fretboard") stopScalePlayback();
+        activeTab = tab;
+
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.tab === tab);
+        });
+        document.querySelectorAll(".view").forEach(v => {
+          v.classList.toggle("active", v.id === `view-${tab}`);
+        });
+
+        headerBadge.style.display = tab === "tuner" ? "inline-flex" : "none";
+        muteTopBtn.style.display = tab === "metronome" ? "inline-flex" : "none";
+        updateBrandDot();
+
+        // Redraw canvases when becoming visible
+        requestAnimationFrame(() => {
+          if (tab === "metronome") drawDial();
+          if (tab === "tuner") drawTunerGauge();
+          if (tab === "fretboard") { drawFretHeader(); drawFretboard(); }
+        });
+      }
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      function openModal(id) { document.getElementById(id).classList.add("open"); }
+      function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+      document.querySelectorAll("[data-close]").forEach(btn => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach(bg => {
+        bg.addEventListener("click", e => {
+          if (e.target === bg) bg.classList.remove("open");
+        });
+      });
+
+      function updateBrandDot() {
+        brandDot.className = "brand-dot";
+        if (activeTab === "metronome" && metro.playing) brandDot.classList.add("active");
+        else if (activeTab === "tuner" && tuner.listening) {
+          if (tuner.status === "IN_TUNE") brandDot.classList.add("tuned");
+          else if (tuner.status === "FLAT" || tuner.status === "SHARP") brandDot.classList.add("sharp-flat");
+          else brandDot.classList.add("active");
+        } else if (activeTab === "fretboard") {
+          brandDot.classList.add("active");
+        }
+      }
+
+      // ============================================================
+      // TAB 1: METRONOME (Web Audio Lookahead Scheduler + 5 Kits)
+      // ============================================================
+      const metro = {
+        bpm: 120,
+        beatsPerBar: 4,
+        noteValue: 4,
+        accents: ["ACCENT","NORMAL","NORMAL","NORMAL"],
+        soundKit: "WOODBLOCK",
+        subdivIndex: 0,
+        volume: 0.9,
+        muted: false,
+        playing: false,
+        currentBeat: -1,
+        nextNoteTime: 0,
+        beatIndex: 0,
+        subIndex: 0,
+        timerId: null,
+        pulseLevel: 0,
+        pulseRaf: null,
+        taps: []
+      };
+
+      const kitCache = new Map();
+      function getKitBuffers(ctx, kitId) {
+        const sr = ctx.sampleRate;
+        const key = `${kitId}:${sr}`;
+        if (kitCache.has(key)) return kitCache.get(key);
+
+        const make = (durMs, fn) => {
+          const len = Math.floor(sr * durMs / 1000);
+          const buf = ctx.createBuffer(1, len, sr);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const v = fn(i, i / sr, len);
+            data[i] = Math.max(-1, Math.min(1, v));
+          }
+          return buf;
+        };
+
+        const wood = (f, ms, g) => make(ms, (_, t) => {
+          const env = (1 - Math.exp(-t * 950)) * Math.exp(-t * 110);
+          return (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.42 * t) * Math.exp(-t * 220)) * env * g;
+        });
+
+        const click = (f, ms, g) => make(ms, (i, t) => {
+          const env = Math.exp(-t * 320);
+          const sweep = f + 900 * Math.exp(-t * 480);
+          const noise = Math.sin(i * 12.9898) * 43758.5453;
+          const rand = (noise - Math.floor(noise)) * 2 - 1;
+          return (Math.sin(2 * Math.PI * sweep * t) + rand * Math.exp(-t * 900) * 0.45) * env * g;
+        });
+
+        const beep = (f, ms, g) => make(ms, (i, t, len) => {
+          const atk = Math.max(1, sr * 0.002);
+          const relStart = len * 0.7;
+          const a = i < atk ? i / atk : 1;
+          const r = i > relStart ? 1 - (i - relStart) / (len - relStart) : 1;
+          return (Math.sin(2 * Math.PI * f * t) + 0.12 * Math.sin(4 * Math.PI * f * t)) * a * r * g;
+        });
+
+        const rim = (f, ms, na, g) => make(ms, (i, t) => {
+          const envT = Math.exp(-t * 145);
+          const envN = Math.exp(-t * 260);
+          const tone = Math.sin(2 * Math.PI * f * t) + 0.45 * Math.sin(2 * Math.PI * f * 1.62 * t);
+          const hash = Math.sin(i * 78.233) * 43758.5453;
+          const noise = ((hash - Math.floor(hash)) * 2 - 1) * na * envN;
+          return (tone * 0.65 * envT + noise) * g;
+        });
+
+        const bell = (f1, f2, ms, g) => make(ms, (_, t) => {
+          const env = (1 - Math.exp(-t * 1400)) * Math.exp(-t * 48);
+          return Math.tanh((Math.sin(2 * Math.PI * f1 * t) + Math.sin(2 * Math.PI * f2 * t)) * 0.85 * 1.4) * env * g;
+        });
+
+        let buffers;
+        if (kitId === "WOODBLOCK") buffers = { accent: wood(1280,48,0.96), normal: wood(880,42,0.72), sub: wood(640,28,0.36) };
+        else if (kitId === "CLICK") buffers = { accent: click(2400,18,0.95), normal: click(1650,15,0.70), sub: click(1150,11,0.35) };
+        else if (kitId === "BEEP") buffers = { accent: beep(1046.5,68,0.85), normal: beep(698.46,58,0.62), sub: beep(523.25,36,0.32) };
+        else if (kitId === "RIMSHOT") buffers = { accent: rim(1120,44,0.42,0.96), normal: rim(820,36,0.32,0.70), sub: rim(600,24,0.20,0.34) };
+        else buffers = { accent: bell(587,845,92,0.88), normal: bell(540,800,74,0.62), sub: bell(480,710,44,0.30) };
+
+        kitCache.set(key, buffers);
+        return buffers;
+      }
+
+      function playClickBuffer(buffer, time, gainValue) {
+        if (!buffer || gainValue <= 0) return;
+        const ctx = getAudioContext();
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        src.buffer = buffer;
+        gain.gain.setValueAtTime(gainValue, time);
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(time);
+      }
+
+      function schedulerTick() {
+        const ctx = getAudioContext();
+        const scheduleAhead = 0.1;
+        while (metro.nextNoteTime < ctx.currentTime + scheduleAhead) {
+          const sub = SUBDIVISIONS[metro.subdivIndex];
+          const beat = metro.beatIndex % metro.beatsPerBar;
+          const isSub = metro.subIndex > 0;
+          const accent = metro.accents[beat] || "NORMAL";
+          const buffers = getKitBuffers(ctx, metro.soundKit);
+          const g = metro.muted ? 0 : metro.volume;
+
+          if (accent !== "MUTED") {
+            const buf = isSub ? buffers.sub : (accent === "ACCENT" ? buffers.accent : buffers.normal);
+            playClickBuffer(buf, metro.nextNoteTime, g);
+          }
+
+          // Schedule visual feedback aligned closely to audio time
+          const delayMs = Math.max(0, (metro.nextNoteTime - ctx.currentTime) * 1000);
+          const beatSnap = beat;
+          const accentSnap = !isSub && accent === "ACCENT";
+          setTimeout(() => {
+            if (!metro.playing) return;
+            metro.currentBeat = beatSnap;
+            updateBeatStripLit();
+            triggerDialPulse(accentSnap ? 1 : 0.62);
+          }, delayMs);
+
+          const secPerPulse = 60.0 / (metro.bpm * sub.pulses);
+          metro.nextNoteTime += secPerPulse;
+
+          metro.subIndex++;
+          if (metro.subIndex >= sub.pulses) {
+            metro.subIndex = 0;
+            metro.beatIndex = (beat + 1) % metro.beatsPerBar;
+          }
+        }
+      }
+
+      function toggleMetronome() {
+        const ctx = getAudioContext();
+        const btn = document.getElementById("playMetroBtn");
+        const icon = document.getElementById("playMetroIcon");
+        if (metro.playing) {
+          metro.playing = false;
+          clearInterval(metro.timerId);
+          metro.timerId = null;
+          metro.currentBeat = -1;
+          btn.classList.remove("playing");
+          icon.innerHTML = '<polygon points="7,4 20,12 7,20"></polygon>';
+          updateBeatStripLit();
+        } else {
+          metro.playing = true;
+          metro.beatIndex = 0;
+          metro.subIndex = 0;
+          metro.nextNoteTime = ctx.currentTime + 0.04;
+          btn.classList.add("playing");
+          icon.innerHTML = '<rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect>';
+          schedulerTick();
+          metro.timerId = setInterval(schedulerTick, 25);
+        }
+        updateBrandDot();
+        updateWakeLock();
+      }
+
+      function setBpm(val) {
+        metro.bpm = Math.max(MIN_BPM, Math.min(MAX_BPM, Math.round(val)));
+        document.getElementById("bpmValue").textContent = metro.bpm;
+        document.getElementById("tempoMarking").textContent = tempoMarking(metro.bpm).toUpperCase();
+        drawDial();
+      }
+
+      function renderBeatStrip() {
+        const el = document.getElementById("beatStrip");
+        el.innerHTML = "";
+        metro.accents.forEach((acc, i) => {
+          const pad = document.createElement("div");
+          pad.className = "beat-pad";
+          pad.dataset.accent = acc;
+          pad.dataset.index = i;
+          pad.innerHTML = '<div class="beat-bar"></div>';
+          pad.addEventListener("click", () => {
+            const order = ["ACCENT","NORMAL","MUTED"];
+            metro.accents[i] = order[(order.indexOf(metro.accents[i]) + 1) % 3];
+            pad.dataset.accent = metro.accents[i];
+          });
+          el.appendChild(pad);
+        });
+        updateBeatStripLit();
+      }
+
+      function updateBeatStripLit() {
+        document.querySelectorAll("#beatStrip .beat-pad").forEach(pad => {
+          const idx = Number(pad.dataset.index);
+          pad.classList.toggle("lit", metro.playing && idx === metro.currentBeat);
+        });
+      }
+
+      function setTimeSignature(beats, unit) {
+        const clamped = Math.max(1, Math.min(12, beats));
+        const nextAcc = [];
+        for (let i = 0; i < clamped; i++) {
+          nextAcc.push(i < metro.accents.length ? metro.accents[i] : (i === 0 ? "ACCENT" : "NORMAL"));
+        }
+        metro.beatsPerBar = clamped;
+        metro.noteValue = unit;
+        metro.accents = nextAcc;
+        document.getElementById("timeSigValue").textContent = `${clamped}/${unit}`;
+        document.getElementById("beatsCountVal").textContent = clamped;
+        renderBeatStrip();
+        renderTimeSigModal();
+      }
+
+      function renderTimeSigModal() {
+        const pEl = document.getElementById("timeSigPresets");
+        pEl.innerHTML = "";
+        TIME_SIG_PRESETS.forEach(([b, u]) => {
+          const btn = document.createElement("button");
+          btn.className = "preset-chip" + (b === metro.beatsPerBar && u === metro.noteValue ? " active" : "");
+          btn.textContent = `${b}/${u}`;
+          btn.addEventListener("click", () => { setTimeSignature(b, u); closeModal("timeSigModal"); });
+          pEl.appendChild(btn);
+        });
+
+        const uEl = document.getElementById("noteUnitChoices");
+        uEl.innerHTML = "";
+        [2,4,8,16].forEach(u => {
+          const btn = document.createElement("button");
+          btn.className = "preset-chip" + (u === metro.noteValue ? " active" : "");
+          btn.style.padding = "7px 11px";
+          btn.style.fontSize = "13px";
+          btn.textContent = `1/${u}`;
+          btn.addEventListener("click", () => setTimeSignature(metro.beatsPerBar, u));
+          uEl.appendChild(btn);
+        });
+      }
+
+      function renderSoundKitModal() {
+        const el = document.getElementById("soundKitList");
+        el.innerHTML = "";
+        SOUND_KITS.forEach(kit => {
+          const btn = document.createElement("button");
+          const selected = kit.id === metro.soundKit;
+          btn.className = "kit-item" + (selected ? " active" : "");
+          btn.innerHTML = `
+            <div>
+              <div style="font-size:15px;font-weight:600;color:${selected ? "var(--accent)" : "var(--text-primary)"};">${kit.name}</div>
+              <div style="font-size:12px;color:var(--text-secondary);">${kit.desc}</div>
+            </div>
+            ${selected ? '<span style="color:var(--accent);font-weight:700;">✓</span>' : ""}
+          `;
+          btn.addEventListener("click", () => {
+            metro.soundKit = kit.id;
+            document.getElementById("soundKitValue").textContent = kit.name;
+            renderSoundKitModal();
+            if (!metro.playing) {
+              const ctx = getAudioContext();
+              playClickBuffer(getKitBuffers(ctx, kit.id).accent, ctx.currentTime + 0.01, metro.volume);
+            }
+          });
+          el.appendChild(btn);
+        });
+      }
+
+      // Rotary Dial Canvas & Pointer Gesture
+      const dialCanvas = document.getElementById("dialCanvas");
+      const dialWrap = document.getElementById("dialWrap");
+      let dialDragging = false;
+      let lastAngle = 0;
+      let fracBpm = 120;
+
+      function triggerDialPulse(level) {
+        metro.pulseLevel = level;
+        if (metro.pulseRaf) cancelAnimationFrame(metro.pulseRaf);
+        const start = performance.now();
+        const anim = now => {
+          const t = (now - start) / 220;
+          metro.pulseLevel = Math.max(0, level * (1 - t));
+          drawDial();
+          if (t < 1) metro.pulseRaf = requestAnimationFrame(anim);
+        };
+        metro.pulseRaf = requestAnimationFrame(anim);
+      }
+
+      function drawDial() {
+        const rect = dialCanvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        dialCanvas.width = Math.round(rect.width * dpr);
+        dialCanvas.height = Math.round(rect.height * dpr);
+        const ctx = dialCanvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        const s = Math.min(rect.width, rect.height);
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+        const outerR = s * 0.47;
+        const trackR = s * 0.40;
+        const bodyR = s * 0.31;
+        const startRad = (135 * Math.PI) / 180;
+        const sweepRad = (270 * Math.PI) / 180;
+        const frac = (metro.bpm - MIN_BPM) / (MAX_BPM - MIN_BPM);
+        const endRad = startRad + frac * sweepRad;
+
+        // Beat glow
+        if (metro.pulseLevel > 0.01) {
+          const glow = ctx.createRadialGradient(cx, cy, bodyR * 0.6, cx, cy, s * 0.5);
+          glow.addColorStop(0, `rgba(255,138,61,${0.24 * metro.pulseLevel})`);
+          glow.addColorStop(1, "rgba(255,138,61,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, s * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Precision ticks
+        const ticks = 46;
+        for (let i = 0; i <= ticks; i++) {
+          const t = i / ticks;
+          const a = startRad + t * sweepRad;
+          const major = i % 5 === 0;
+          const r1 = outerR - (major ? 11 : 6);
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.lineTo(cx + Math.cos(a) * outerR, cy + Math.sin(a) * outerR);
+          ctx.lineCap = "round";
+          ctx.lineWidth = major ? 2.4 : 1.4;
+          ctx.strokeStyle = t <= frac + 0.004 ? (major ? "#ff8a3d" : "rgba(255,138,61,0.72)") : (major ? "#333d52" : "#252c3b");
+          ctx.stroke();
+        }
+
+        // Background track
+        ctx.beginPath();
+        ctx.arc(cx, cy, trackR, startRad, startRad + sweepRad);
+        ctx.lineCap = "round";
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = "#1f2635";
+        ctx.stroke();
+
+        // Active glowing arc
+        if (frac > 0.002) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, trackR, startRad, endRad);
+          ctx.lineWidth = 16;
+          ctx.strokeStyle = "rgba(255,138,61,0.22)";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, trackR, startRad, endRad);
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = "#ff8a3d";
+          ctx.stroke();
+        }
+
+        // Dial face
+        const faceGrad = ctx.createRadialGradient(cx, cy - bodyR * 0.25, bodyR * 0.1, cx, cy, bodyR * 1.3);
+        faceGrad.addColorStop(0, "#1c2230");
+        faceGrad.addColorStop(0.65, "#12161f");
+        faceGrad.addColorStop(1, "#0e1118");
+        ctx.beginPath();
+        ctx.arc(cx, cy, bodyR, 0, Math.PI * 2);
+        ctx.fillStyle = faceGrad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, bodyR, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5 + metro.pulseLevel * 2;
+        ctx.strokeStyle = metro.pulseLevel > 0.05
+          ? `rgba(255,138,61,${0.35 + 0.55 * metro.pulseLevel})`
+          : (dialDragging ? "rgba(255,138,61,0.55)" : "#333d52");
+        ctx.stroke();
+
+        // Knob thumb
+        const kx = cx + Math.cos(endRad) * trackR;
+        const ky = cy + Math.sin(endRad) * trackR;
+        ctx.beginPath(); ctx.arc(kx, ky, 12, 0, Math.PI * 2); ctx.fillStyle = "#0b0d12"; ctx.fill();
+        ctx.beginPath(); ctx.arc(kx, ky, 8, 0, Math.PI * 2); ctx.fillStyle = dialDragging ? "#f4f6fa" : "#ff8a3d"; ctx.fill();
+        ctx.beginPath(); ctx.arc(kx, ky, 3.2, 0, Math.PI * 2); ctx.fillStyle = "#f4f6fa"; ctx.fill();
+
+        // Inner pointer notch
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(endRad) * (bodyR - 18), cy + Math.sin(endRad) * (bodyR - 18));
+        ctx.lineTo(cx + Math.cos(endRad) * (bodyR - 6), cy + Math.sin(endRad) * (bodyR - 6));
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#ff8a3d";
+        ctx.stroke();
+      }
+
+      const pointerAngle = e => {
+        const r = dialWrap.getBoundingClientRect();
+        return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * (180 / Math.PI);
+      };
+
+      dialWrap.addEventListener("pointerdown", e => {
+        dialDragging = true;
+        dialWrap.setPointerCapture(e.pointerId);
+        lastAngle = pointerAngle(e);
+        fracBpm = metro.bpm;
+        drawDial();
+      });
+      dialWrap.addEventListener("pointermove", e => {
+        if (!dialDragging) return;
+        const ang = pointerAngle(e);
+        let delta = ang - lastAngle;
+        while (delta > 180) delta -= 360;
+        while (delta < -180) delta += 360;
+        lastAngle = ang;
+        fracBpm = Math.max(MIN_BPM, Math.min(MAX_BPM, fracBpm + (delta / 270) * (MAX_BPM - MIN_BPM)));
+        if (Math.round(fracBpm) !== metro.bpm) setBpm(fracBpm);
+      });
+      const endDrag = () => { dialDragging = false; drawDial(); };
+      dialWrap.addEventListener("pointerup", endDrag);
+      dialWrap.addEventListener("pointercancel", endDrag);
+
+      document.getElementById("playMetroBtn").addEventListener("click", toggleMetronome);
+      document.querySelectorAll("[data-nudge]").forEach(btn => {
+        btn.addEventListener("click", () => setBpm(metro.bpm + Number(btn.dataset.nudge)));
+      });
+      document.getElementById("openTimeSigBtn").addEventListener("click", () => { renderTimeSigModal(); openModal("timeSigModal"); });
+      document.getElementById("openSoundBtn").addEventListener("click", () => { renderSoundKitModal(); openModal("soundModal"); });
+      document.getElementById("beatsDecBtn").addEventListener("click", () => setTimeSignature(metro.beatsPerBar - 1, metro.noteValue));
+      document.getElementById("beatsIncBtn").addEventListener("click", () => setTimeSignature(metro.beatsPerBar + 1, metro.noteValue));
+
+      document.getElementById("volumeSlider").addEventListener("input", e => {
+        metro.volume = Number(e.target.value) / 100;
+        metro.muted = false;
+        muteTopBtn.classList.remove("active");
+        document.getElementById("volumeValue").textContent = `${e.target.value}%`;
+      });
+
+      muteTopBtn.addEventListener("click", () => {
+        metro.muted = !metro.muted;
+        muteTopBtn.classList.toggle("active", metro.muted);
+      });
+
+      document.getElementById("subdivBtn").addEventListener("click", e => {
+        metro.subdivIndex = (metro.subdivIndex + 1) % SUBDIVISIONS.length;
+        const s = SUBDIVISIONS[metro.subdivIndex];
+        document.getElementById("subdivSymbol").textContent = s.symbol;
+        document.getElementById("subdivLabel").textContent = s.label;
+        e.currentTarget.classList.toggle("active", s.pulses > 1);
+      });
+
+      document.getElementById("tapTempoBtn").addEventListener("click", () => {
+        const now = performance.now();
+        if (metro.taps.length && now - metro.taps[metro.taps.length - 1] > 2200) metro.taps = [];
+        metro.taps.push(now);
+        if (metro.taps.length > 6) metro.taps.shift();
+        if (metro.taps.length >= 2) {
+          let sum = 0;
+          for (let i = 1; i < metro.taps.length; i++) sum += metro.taps[i] - metro.taps[i - 1];
+          setBpm(60000 / (sum / (metro.taps.length - 1)));
+        }
+      });
+
+      window.addEventListener("keydown", e => {
+        if (e.code === "Space" && activeTab === "metronome" && !e.target.matches("input,button")) {
+          e.preventDefault();
+          toggleMetronome();
+        }
+      });
+
+      // ============================================================
+      // TAB 2: CHROMATIC TUNER (YIN Pitch Detection, A4 = 440 Hz)
+      // ============================================================
+      const tuner = {
+        listening: false,
+        stream: null,
+        analyser: null,
+        source: null,
+        rafId: null,
+        buf: null,
+        cents: 0,
+        displayCents: 0,
+        status: "LISTENING",
+        lastNoteTime: 0,
+        smoothedFreq: -1,
+        lastMidi: -1,
+        stableFrames: 0,
+        recentFreqs: []
+      };
+
+      function detectPitchYIN(samples, sampleRate) {
+        const len = samples.length;
+        let sumSq = 0;
+        for (let i = 0; i < len; i++) sumSq += samples[i] * samples[i];
+        const rms = Math.sqrt(sumSq / len);
+        if (rms < 0.008) return null;
+
+        const minLag = Math.max(2, Math.floor(sampleRate / 1400));
+        const maxLag = Math.min(Math.floor(sampleRate / 55), Math.floor(len / 2) - 2);
+        if (maxLag <= minLag) return null;
+
+        const winSize = len - maxLag - 1;
+        const cmndf = new Float64Array(maxLag + 2);
+        cmndf[0] = 1;
+        let runningSum = 0;
+
+        for (let tau = 1; tau <= maxLag + 1; tau++) {
+          let diffSum = 0;
+          for (let i = 0; i < winSize; i++) {
+            const d = samples[i] - samples[i + tau];
+            diffSum += d * d;
+          }
+          runningSum += diffSum;
+          cmndf[tau] = runningSum > 0 ? (diffSum * tau) / runningSum : 1;
+        }
+
+        let tauEst = -1;
+        for (let tau = minLag; tau <= maxLag; tau++) {
+          if (cmndf[tau] < 0.12) {
+            while (tau + 1 <= maxLag && cmndf[tau + 1] < cmndf[tau]) tau++;
+            tauEst = tau;
+            break;
+          }
+        }
+        if (tauEst === -1) {
+          let bestTau = minLag, bestVal = cmndf[minLag];
+          for (let t = minLag + 1; t <= maxLag; t++) {
+            if (cmndf[t] < bestVal) { bestVal = cmndf[t]; bestTau = t; }
+          }
+          if (bestVal < 0.25) tauEst = bestTau;
+          else return null;
+        }
+
+        let betterTau = tauEst;
+        if (tauEst > 0 && tauEst <= maxLag) {
+          const s0 = cmndf[tauEst - 1], s1 = cmndf[tauEst], s2 = cmndf[tauEst + 1];
+          const denom = 2 * (2 * s1 - s2 - s0);
+          if (Math.abs(denom) > 1e-12) {
+            const shift = (s2 - s0) / denom;
+            if (Math.abs(shift) <= 1) betterTau = tauEst + shift;
+          }
+        }
+        const freq = sampleRate / betterTau;
+        if (freq < 55 || freq > 1400) return null;
+        return { freq, rms };
+      }
+
+      function freqToNote(freq) {
+        const exactMidi = 69 + 12 * Math.log2(freq / REF_A4);
+        const midi = Math.round(exactMidi);
+        const cents = Math.max(-50, Math.min(50, (exactMidi - midi) * 100));
+        const note = CHROMATIC[((midi % 12) + 12) % 12];
+        const octave = Math.floor(midi / 12) - 1;
+        const target = REF_A4 * Math.pow(2, (midi - 69) / 12);
+        const status = Math.abs(cents) <= IN_TUNE_TOLERANCE ? "IN_TUNE" : (cents < 0 ? "FLAT" : "SHARP");
+        return { note, octave, midi, freq, target, cents, status };
+      }
+
+      function updateTunerUI(note, level) {
+        const card = document.getElementById("noteCard");
+        const pill = document.getElementById("tunerStatusPill");
+        const flat = document.getElementById("flatIndicator");
+        const sharp = document.getElementById("sharpIndicator");
+        const fill = document.getElementById("signalFill");
+
+        fill.style.width = `${Math.round(level * 100)}%`;
+
+        if (!note) {
+          tuner.status = "LISTENING";
+          card.className = "note-card";
+          pill.className = "status-pill";
+          pill.textContent = tuner.listening ? "PLAY A NOTE" : "PAUSED";
+          flat.classList.remove("active");
+          sharp.classList.remove("active");
+          document.getElementById("tunerNoteLetter").textContent = "--";
+          document.getElementById("tunerNoteOctave").textContent = "";
+          document.getElementById("tunerFreq").textContent = "— Hz";
+          document.getElementById("tunerCents").textContent = "0 ct";
+          document.getElementById("tunerCents").style.color = "var(--text-secondary)";
+          document.getElementById("tunerTarget").textContent = "— Hz";
+          fill.style.background = "var(--accent)";
+          tuner.cents = 0;
+        } else {
+          tuner.status = note.status;
+          tuner.cents = note.cents;
+          const inTune = note.status === "IN_TUNE";
+          card.className = "note-card " + (inTune ? "in-tune" : "out-of-tune");
+          pill.className = "status-pill " + (inTune ? "in-tune" : "out-of-tune");
+          pill.textContent = inTune ? "IN TUNE" : (note.status === "FLAT" ? "TOO LOW" : "TOO HIGH");
+          flat.classList.toggle("active", note.status === "FLAT");
+          sharp.classList.toggle("active", note.status === "SHARP");
+          document.getElementById("tunerNoteLetter").textContent = note.note;
+          document.getElementById("tunerNoteOctave").textContent = note.octave;
+          document.getElementById("tunerFreq").textContent = `${note.freq.toFixed(1)} Hz`;
+          const c = Math.round(note.cents);
+          const cEl = document.getElementById("tunerCents");
+          cEl.textContent = c > 0 ? `+${c} ct` : `${c} ct`;
+          cEl.style.color = inTune ? "var(--green)" : "var(--red)";
+          document.getElementById("tunerTarget").textContent = `${note.target.toFixed(1)} Hz`;
+          fill.style.background = inTune ? "var(--green)" : "var(--red)";
+        }
+        updateBrandDot();
+      }
+
+      const tunerCanvas = document.getElementById("tunerCanvas");
+      function drawTunerGauge() {
+        const rect = tunerCanvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        tunerCanvas.width = Math.round(rect.width * dpr);
+        tunerCanvas.height = Math.round(rect.height * dpr);
+        const ctx = tunerCanvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        const cx = rect.width / 2;
+        const cy = rect.height * 0.94;
+        const r = Math.min(rect.width * 0.43, rect.height * 0.78);
+        const start = (195 * Math.PI) / 180;
+        const sweep = (150 * Math.PI) / 180;
+        const zero = start + sweep / 2;
+        const hasSig = tuner.status !== "LISTENING";
+        const color = tuner.status === "IN_TUNE" ? "#22c55e" : (hasSig ? "#ef4444" : "#333d52");
+
+        // Track
+        ctx.beginPath(); ctx.arc(cx, cy, r, start, start + sweep);
+        ctx.lineCap = "round"; ctx.lineWidth = 10; ctx.strokeStyle = "#1f2635"; ctx.stroke();
+
+        // Center sweet spot (±5 cents)
+        const sweet = (10 / 100) * sweep;
+        ctx.beginPath(); ctx.arc(cx, cy, r, zero - sweet / 2, zero + sweet / 2);
+        ctx.lineWidth = 12;
+        ctx.strokeStyle = tuner.status === "IN_TUNE" ? "rgba(34,197,94,0.95)" : "rgba(34,197,94,0.35)";
+        ctx.stroke();
+
+        // Deviation arc
+        if (hasSig && Math.abs(tuner.displayCents) > 0.5) {
+          const delta = (tuner.displayCents / 100) * sweep;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, delta >= 0 ? zero : zero + delta, delta >= 0 ? zero + delta : zero);
+          ctx.lineWidth = 10; ctx.strokeStyle = color; ctx.stroke();
+        }
+
+        // Ticks
+        for (let c = -50; c <= 50; c += 5) {
+          const a = start + ((c + 50) / 100) * sweep;
+          const isCenter = c === 0, isMajor = c % 25 === 0;
+          const outer = r + 16, inner = outer - (isCenter ? 16 : (isMajor ? 12 : 7));
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+          ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+          ctx.lineCap = "round";
+          ctx.lineWidth = isCenter ? 3 : (isMajor ? 2.2 : 1.4);
+          ctx.strokeStyle = isCenter ? "#22c55e" : (isMajor ? "#333d52" : "#252c3b");
+          ctx.stroke();
+        }
+
+        // Needle
+        const na = zero + (tuner.displayCents / 100) * sweep;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(na) * (r + 4), cy + Math.sin(na) * (r + 4));
+        ctx.lineCap = "round"; ctx.lineWidth = 4; ctx.strokeStyle = color; ctx.stroke();
+
+        ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fillStyle = "#1b212e"; ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+      }
+
+      function tunerLoop() {
+        if (!tuner.listening) return;
+        tuner.analyser.getFloatTimeDomainData(tuner.buf);
+        const res = detectPitchYIN(tuner.buf, getAudioContext().sampleRate);
+        const now = performance.now();
+
+        if (!res) {
+          const clear = now - tuner.lastNoteTime > 1200;
+          if (clear) updateTunerUI(null, 0);
+          else document.getElementById("signalFill").style.width = "0%";
+        } else {
+          tuner.lastNoteTime = now;
+          tuner.recentFreqs.push(res.freq);
+          if (tuner.recentFreqs.length > 3) tuner.recentFreqs.shift();
+          const sorted = [...tuner.recentFreqs].sort((a,b) => a - b);
+          const med = sorted[Math.floor(sorted.length / 2)];
+          const cand = freqToNote(med);
+
+          if (tuner.smoothedFreq < 0 || Math.abs(cand.midi - tuner.lastMidi) >= 1) {
+            const ratio = tuner.smoothedFreq > 0 ? Math.abs(med - tuner.smoothedFreq) / tuner.smoothedFreq : 1;
+            tuner.smoothedFreq = ratio > 0.04 ? med : tuner.smoothedFreq + (med - tuner.smoothedFreq) * 0.45;
+            tuner.stableFrames = 0;
+          } else {
+            tuner.stableFrames++;
+            const alpha = tuner.stableFrames > 6 ? 0.24 : 0.42;
+            tuner.smoothedFreq = tuner.smoothedFreq * (1 - alpha) + med * alpha;
+          }
+          const note = freqToNote(tuner.smoothedFreq);
+          tuner.lastMidi = note.midi;
+          const level = 1 - Math.exp(-Math.min(1, res.rms / 0.25) * 3.2);
+          updateTunerUI(note, level);
+        }
+
+        // Smooth needle interpolation
+        tuner.displayCents += (tuner.cents - tuner.displayCents) * 0.28;
+        drawTunerGauge();
+        tuner.rafId = requestAnimationFrame(tunerLoop);
+      }
+
+      async function startTuner() {
+        const msg = document.getElementById("tunerMsg");
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          msg.textContent = "Microphone API unavailable. Open this page over HTTPS or localhost to use the tuner.";
+          msg.className = "tuner-msg error";
+          return;
+        }
+        try {
+          const ctx = getAudioContext();
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          });
+          tuner.stream = stream;
+          tuner.source = ctx.createMediaStreamSource(stream);
+          tuner.analyser = ctx.createAnalyser();
+          tuner.analyser.fftSize = 4096;
+          tuner.buf = new Float32Array(tuner.analyser.fftSize);
+          tuner.source.connect(tuner.analyser);
+          tuner.listening = true;
+          tuner.recentFreqs = [];
+          tuner.smoothedFreq = -1;
+          document.getElementById("micToggleBtn").classList.add("active");
+          document.getElementById("tunerMicLabel").textContent = "LISTENING";
+          msg.textContent = "Play a note clearly near your microphone (A4 = 440 Hz).";
+          msg.className = "tuner-msg";
+          updateTunerUI(null, 0);
+          updateWakeLock();
+          tunerLoop();
+        } catch (err) {
+          msg.textContent = "Microphone permission was denied or blocked by the browser.";
+          msg.className = "tuner-msg error";
+        }
+      }
+
+      function stopTuner() {
+        tuner.listening = false;
+        if (tuner.rafId) cancelAnimationFrame(tuner.rafId);
+        if (tuner.stream) {
+          tuner.stream.getTracks().forEach(t => t.stop());
+          tuner.stream = null;
+        }
+        if (tuner.source) {
+          try { tuner.source.disconnect(); } catch (_) {}
+          tuner.source = null;
+        }
+        document.getElementById("micToggleBtn").classList.remove("active");
+        document.getElementById("tunerMicLabel").textContent = "TAP MIC TO LISTEN";
+        tuner.cents = 0;
+        tuner.displayCents = 0;
+        updateTunerUI(null, 0);
+        drawTunerGauge();
+        updateWakeLock();
+      }
+
+      document.getElementById("micToggleBtn").addEventListener("click", () => {
+        if (tuner.listening) stopTuner(); else startTuner();
+      });
+
+      // ============================================================
+      // TAB 3: 24-FRET WHITE GUITAR FRETBOARD (Scales Only + Audio)
+      // ============================================================
+      const fb = {
+        rootPc: 9, // A
+        scaleId: "MINOR_PENTATONIC",
+        tuning: { name: "Standard", pcs: [...TUNING_PRESETS[0].pcs] },
+        playingScale: false,
+        scaleStopToken: 0,
+        scaleTimers: []
+      };
+
+      function getCurrentScale() {
+        return SCALES.find(s => s.id === fb.scaleId) || SCALES[0];
+      }
+
+      function renderFretControls() {
+        const rootEl = document.getElementById("rootChips");
+        rootEl.innerHTML = "";
+        CHROMATIC.forEach((n, pc) => {
+          const btn = document.createElement("button");
+          btn.className = "chip-btn root" + (pc === fb.rootPc ? " active" : "");
+          btn.textContent = n;
+          btn.addEventListener("click", () => { stopScalePlayback(); fb.rootPc = pc; renderFretControls(); drawFretboard(); });
+          rootEl.appendChild(btn);
+        });
+
+        const scaleEl = document.getElementById("scaleChips");
+        scaleEl.innerHTML = "";
+        SCALES.forEach(sc => {
+          const btn = document.createElement("button");
+          btn.className = "chip-btn" + (sc.id === fb.scaleId ? " active" : "");
+          btn.textContent = sc.name;
+          btn.addEventListener("click", () => { stopScalePlayback(); fb.scaleId = sc.id; renderFretControls(); drawFretboard(); });
+          scaleEl.appendChild(btn);
+        });
+
+        const sc = getCurrentScale();
+        document.getElementById("scaleTitle").textContent = `${noteName(fb.rootPc)} ${sc.name}`;
+        document.getElementById("scaleNotes").textContent = sc.intervals.map(i => noteName(fb.rootPc + i)).join(" · ");
+        document.getElementById("tuningBtnLabel").textContent = fb.tuning.name;
+      }
+
+      function renderTuningModal() {
+        const pEl = document.getElementById("tuningPresets");
+        pEl.innerHTML = "";
+        TUNING_PRESETS.forEach(preset => {
+          const active = preset.pcs.every((v, i) => v === fb.tuning.pcs[i]);
+          const btn = document.createElement("button");
+          btn.className = "preset-chip" + (active ? " active" : "");
+          btn.innerHTML = `<div>${preset.name}</div><div style="font-size:10px;color:var(--text-muted);font-weight:500;">${preset.pcs.map(noteName).join(" ")}</div>`;
+          btn.addEventListener("click", () => {
+            fb.tuning = { name: preset.name, pcs: [...preset.pcs] };
+            renderTuningModal();
+            renderFretControls();
+            drawFretHeader();
+            drawFretboard();
+          });
+          pEl.appendChild(btn);
+        });
+
+        const sEl = document.getElementById("customStringTuners");
+        sEl.innerHTML = "";
+        const labels = ["6th","5th","4th","3rd","2nd","1st"];
+        fb.tuning.pcs.forEach((pc, idx) => {
+          const col = document.createElement("div");
+          col.className = "string-col";
+          col.innerHTML = `<span style="font-size:10px;color:var(--text-muted);">${labels[idx]}</span>`;
+
+          const up = document.createElement("button");
+          up.className = "string-step-btn";
+          up.textContent = "+";
+          up.addEventListener("click", () => shiftString(idx, 1));
+
+          const note = document.createElement("span");
+          note.className = "string-note";
+          note.textContent = noteName(pc);
+
+          const dn = document.createElement("button");
+          dn.className = "string-step-btn";
+          dn.textContent = "−";
+          dn.addEventListener("click", () => shiftString(idx, -1));
+
+          col.append(up, note, dn);
+          sEl.appendChild(col);
+        });
+      }
+
+      function shiftString(idx, delta) {
+        const next = [...fb.tuning.pcs];
+        next[idx] = ((next[idx] + delta) % 12 + 12) % 12;
+        const match = TUNING_PRESETS.find(p => p.pcs.every((v, i) => v === next[i]));
+        fb.tuning = { name: match ? match.name : "Custom", pcs: next };
+        renderTuningModal();
+        renderFretControls();
+        drawFretHeader();
+        drawFretboard();
+      }
+
+      const fretHeaderCanvas = document.getElementById("fretHeaderCanvas");
+      const fretCanvas = document.getElementById("fretCanvas");
+      const fretScroll = document.getElementById("fretScroll");
+
+      function drawFretHeader() {
+        const rect = fretHeaderCanvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        fretHeaderCanvas.width = Math.round(rect.width * dpr);
+        fretHeaderCanvas.height = Math.round(rect.height * dpr);
+        const ctx = fretHeaderCanvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        const leftLabelW = 26;
+        const boardLeft = leftLabelW + 6;
+        const boardRight = rect.width - 12;
+        const spacing = (boardRight - boardLeft) / 5;
+
+        ctx.fillStyle = "#475569";
+        ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let s = 0; s < 6; s++) {
+          ctx.fillText(noteName(fb.tuning.pcs[s]), boardLeft + s * spacing, rect.height / 2);
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(4, rect.height - 0.5);
+        ctx.lineTo(rect.width - 4, rect.height - 0.5);
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      function drawFretboard() {
+        const scrollRect = fretScroll.getBoundingClientRect();
+        if (scrollRect.width === 0) return;
+
+        const openRowH = 28;
+        const bottomPad = 10;
+        const fretH = Math.max(28, (scrollRect.height - openRowH - bottomPad) / VISIBLE_FRETS);
+        const totalH = openRowH + fretH * FRET_COUNT + bottomPad;
+
+        const dpr = window.devicePixelRatio || 1;
+        fretCanvas.style.height = `${totalH}px`;
+        fretCanvas.width = Math.round(scrollRect.width * dpr);
+        fretCanvas.height = Math.round(totalH * dpr);
+        const ctx = fretCanvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        const leftLabelW = 26;
+        const boardLeft = leftLabelW + 6;
+        const boardRight = scrollRect.width - 12;
+        const boardW = boardRight - boardLeft;
+        const spacing = boardW / 5;
+        const nutTop = openRowH;
+        const boardBottom = nutTop + fretH * FRET_COUNT;
+
+        // White fretboard surface
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, scrollRect.width, totalH);
+
+        // Inlay dots
+        const inlays = [3,5,7,9,12,15,17,19,21,24];
+        const midX = (boardLeft + boardRight) / 2;
+        const inlayR = Math.max(3.5, Math.min(6, Math.min(fretH, spacing) * 0.16));
+        ctx.fillStyle = "#e2e8f0";
+        inlays.forEach(f => {
+          const cy = nutTop + (f - 0.5) * fretH;
+          if (f === 12 || f === 24) {
+            ctx.beginPath(); ctx.arc(midX - spacing, cy, inlayR, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(midX + spacing, cy, inlayR, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.beginPath(); ctx.arc(midX, cy, inlayR, 0, Math.PI * 2); ctx.fill();
+          }
+        });
+
+        // Fret wires
+        for (let f = 1; f <= FRET_COUNT; f++) {
+          const y = nutTop + f * fretH;
+          ctx.beginPath();
+          ctx.moveTo(boardLeft - 6, y);
+          ctx.lineTo(boardRight + 6, y);
+          ctx.strokeStyle = (f === 12 || f === 24) ? "#94a3b8" : "#cbd5e1";
+          ctx.lineWidth = (f === 12 || f === 24) ? 2.2 : 1.5;
+          ctx.stroke();
+        }
+
+        // Nut bar
+        ctx.beginPath();
+        ctx.moveTo(boardLeft - 8, nutTop);
+        ctx.lineTo(boardRight + 8, nutTop);
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 4.5;
+        ctx.stroke();
+
+        // Strings
+        for (let s = 0; s < 6; s++) {
+          const x = boardLeft + s * spacing;
+          ctx.beginPath();
+          ctx.moveTo(x, nutTop);
+          ctx.lineTo(x, boardBottom);
+          ctx.strokeStyle = "rgba(100,116,139,0.72)";
+          ctx.lineWidth = Math.max(1, 2.5 - s * 0.3);
+          ctx.stroke();
+        }
+
+        // Fret numbers
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "bold 10px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillStyle = "#64748b";
+        ctx.fillText("0", leftLabelW * 0.45, openRowH / 2);
+        const markerFrets = new Set(inlays);
+        for (let f = 1; f <= FRET_COUNT; f++) {
+          ctx.fillStyle = markerFrets.has(f) ? "#0f172a" : "#94a3b8";
+          ctx.fillText(String(f), leftLabelW * 0.45, nutTop + (f - 0.5) * fretH);
+        }
+
+        // Scale notes
+        const sc = getCurrentScale();
+        const activePcs = new Set(sc.intervals.map(i => (fb.rootPc + i) % 12));
+        const badgeR = Math.max(8.5, Math.min(12.5, Math.min(fretH, spacing) * 0.39));
+        ctx.font = `bold ${Math.max(8, Math.min(10.5, badgeR * 0.92)).toFixed(1)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+
+        for (let s = 0; s < 6; s++) {
+          const cx = boardLeft + s * spacing;
+          for (let f = 0; f <= FRET_COUNT; f++) {
+            const pc = (fb.tuning.pcs[s] + f) % 12;
+            if (!activePcs.has(pc)) continue;
+            const cy = f === 0 ? openRowH / 2 : nutTop + (f - 0.5) * fretH;
+            const isRoot = pc === fb.rootPc;
+
+            if (isRoot) {
+              ctx.beginPath(); ctx.arc(cx, cy, badgeR + 2.4, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(255,138,61,0.28)"; ctx.fill();
+              ctx.beginPath(); ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+              ctx.fillStyle = "#ff8a3d"; ctx.fill();
+              ctx.fillStyle = "#1a0d02";
+            } else {
+              ctx.beginPath(); ctx.arc(cx, cy, badgeR * 0.92, 0, Math.PI * 2);
+              ctx.fillStyle = "#1b212e"; ctx.fill();
+              ctx.fillStyle = "#ffffff";
+            }
+            ctx.fillText(noteName(pc), cx, cy + 0.5);
+          }
+        }
+      }
+
+      // Scale Audio Preview (warm plucked tone ascending through octave)
+      function stopScalePlayback() {
+        fb.scaleStopToken++;
+        fb.scaleTimers.forEach(clearTimeout);
+        fb.scaleTimers = [];
+        fb.playingScale = false;
+        const btn = document.getElementById("playScaleBtn");
+        btn.classList.remove("playing");
+        document.getElementById("playScaleIcon").innerHTML = '<polygon points="7,4 20,12 7,20"></polygon>';
+      }
+
+      function playScalePreview() {
+        if (fb.playingScale) { stopScalePlayback(); return; }
+        const ctx = getAudioContext();
+        const sc = getCurrentScale();
+        const baseMidi = 48 + fb.rootPc;
+        const midiNotes = [...sc.intervals.map(i => baseMidi + i), baseMidi + 12];
+        const token = ++fb.scaleStopToken;
+        fb.playingScale = true;
+
+        const btn = document.getElementById("playScaleBtn");
+        btn.classList.add("playing");
+        document.getElementById("playScaleIcon").innerHTML = '<rect x="6" y="6" width="12" height="12" rx="1.5"></rect>';
+
+        const stepSec = 0.36;
+        const now = ctx.currentTime + 0.03;
+
+        midiNotes.forEach((midi, i) => {
+          const t0 = now + i * stepSec;
+          const freq = REF_A4 * Math.pow(2, (midi - 69) / 12);
+          const isLast = i === midiNotes.length - 1;
+          const dur = isLast ? 0.55 : 0.33;
+
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.0001, t0);
+          master.gain.linearRampToValueAtTime(0.28, t0 + 0.008);
+          master.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+          master.connect(ctx.destination);
+
+          [1, 2, 3].forEach((h, hi) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq * h, t0);
+            g.gain.setValueAtTime(hi === 0 ? 0.72 : (hi === 1 ? 0.22 : 0.08), t0);
+            osc.connect(g);
+            g.connect(master);
+            osc.start(t0);
+            osc.stop(t0 + dur + 0.02);
+          });
+        });
+
+        const endTimer = setTimeout(() => {
+          if (fb.scaleStopToken === token) stopScalePlayback();
+        }, (midiNotes.length * stepSec + 0.35) * 1000);
+        fb.scaleTimers.push(endTimer);
+      }
+
+      document.getElementById("openTuningBtn").addEventListener("click", () => { renderTuningModal(); openModal("tuningModal"); });
+      document.getElementById("playScaleBtn").addEventListener("click", playScalePreview);
+
+      // Resize observer for crisp canvases on every viewport change
+      window.addEventListener("resize", () => {
+        if (activeTab === "metronome") drawDial();
+        if (activeTab === "tuner") drawTunerGauge();
+        if (activeTab === "fretboard") { drawFretHeader(); drawFretboard(); }
+      });
+
+      // Initialize UI
+      renderBeatStrip();
+      renderFretControls();
+      drawDial();
+      drawTunerGauge();
+    })();
+  </script>
+</body>
+</html>
